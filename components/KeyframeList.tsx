@@ -10,11 +10,15 @@ interface KeyframeListProps {
   onUpdate: (id: string, updates: Partial<Keyframe>) => void;
   onEdit: (type: any, id: string, label: string, value: string) => void;
   selectedId: string | null;
+  onAddAtPosition: (id: string, position: 'above' | 'below', fileData: { name: string, content: string }) => void;
 }
 
-const KeyframeList: React.FC<KeyframeListProps> = ({ keyframes, onAdd, onRemove, onSelect, onUpdate, onEdit, selectedId }) => {
+const KeyframeList: React.FC<KeyframeListProps> = ({ keyframes, onAdd, onRemove, onSelect, onUpdate, onEdit, selectedId, onAddAtPosition }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const newImageInputRef = useRef<HTMLInputElement>(null);
   const activeKfIdRef = useRef<string | null>(null);
+  const addPositionRef = useRef<'above' | 'below' | null>(null);
 
   const formatDate = (d: Date) => `${d.getMonth() + 1}/${d.getFullYear()}`;
 
@@ -25,19 +29,70 @@ const KeyframeList: React.FC<KeyframeListProps> = ({ keyframes, onAdd, onRemove,
     if (fileInputRef.current) fileInputRef.current.click();
   };
 
+  const handleImageReplaceClick = (id: string) => {
+    activeKfIdRef.current = id;
+    if (imageInputRef.current) imageInputRef.current.click();
+  };
+
+  const handleAddNewImageClick = (id: string, position: 'above' | 'below') => {
+    activeKfIdRef.current = id;
+    addPositionRef.current = position;
+    if (newImageInputRef.current) newImageInputRef.current.click();
+  };
+
+  const handleNewImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0] && activeKfIdRef.current && addPositionRef.current) {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            if (evt.target?.result) {
+                onAddAtPosition(activeKfIdRef.current!, addPositionRef.current!, { 
+                    name: file.name,
+                    content: evt.target.result as string
+                });
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+    // Reset
+    if (newImageInputRef.current) newImageInputRef.current.value = '';
+    activeKfIdRef.current = null;
+    addPositionRef.current = null;
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0] && activeKfIdRef.current) {
         const file = e.target.files[0];
         const reader = new FileReader();
         reader.onload = (evt) => {
             if (evt.target?.result) {
-                onUpdate(activeKfIdRef.current!, { audioData: evt.target.result as string });
+                onUpdate(activeKfIdRef.current!, { 
+                    audioData: evt.target.result as string,
+                    audioName: file.name
+                });
             }
         };
         reader.readAsDataURL(file);
     }
     // Reset
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0] && activeKfIdRef.current) {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            if (evt.target?.result) {
+                onUpdate(activeKfIdRef.current!, { 
+                    image: evt.target.result as string
+                });
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+    // Reset
+    if (imageInputRef.current) imageInputRef.current.value = '';
   };
 
   return (
@@ -60,6 +115,24 @@ const KeyframeList: React.FC<KeyframeListProps> = ({ keyframes, onAdd, onRemove,
         className="hidden" 
         onChange={handleFileChange}
       />
+
+      {/* Hidden file input for image replacement */}
+      <input 
+        type="file" 
+        accept="image/*" 
+        ref={imageInputRef} 
+        className="hidden" 
+        onChange={handleImageChange}
+      />
+
+      {/* Hidden file input for adding new image */}
+      <input 
+        type="file" 
+        accept="image/*" 
+        ref={newImageInputRef} 
+        className="hidden" 
+        onChange={handleNewImageFileChange}
+      />
       
       <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4 relative pt-4">
         <div className="absolute left-[34px] top-0 bottom-0 w-0.5 bg-blue-500/10" />
@@ -72,15 +145,47 @@ const KeyframeList: React.FC<KeyframeListProps> = ({ keyframes, onAdd, onRemove,
             <div className={`w-3 h-3 rounded-full border-2 bg-white transition-all z-10 ${selectedId === kf.id ? 'border-blue-500 scale-125 shadow-[0_0_8px_rgba(59,130,246,0.5)]' : 'border-slate-300'}`} />
             
             <div 
-              className={`flex-1 bg-white border rounded-xl p-3 flex flex-col gap-3 shadow-sm transition-all hover:shadow-md ${selectedId === kf.id ? 'border-blue-500 ring-1 ring-blue-500/20' : 'border-slate-100'}`}
+              className={`flex-1 bg-white border rounded-xl p-3 flex flex-col gap-3 shadow-sm transition-all hover:shadow-md relative group/card ${selectedId === kf.id ? 'border-blue-500 ring-1 ring-blue-500/20' : 'border-slate-100'}`}
             >
+               {/* Add Above Button - Centered on top border */}
+               <button
+                    onClick={(e) => { e.stopPropagation(); handleAddNewImageClick(kf.id, 'above'); }}
+                    className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-all hover:scale-110 shadow-md hover:bg-blue-500 border-2 border-white"
+                    title="Insert Image Above"
+                >
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
+                </button>
+
+               {/* Add Below Button - Centered on bottom border */}
+               <button
+                    onClick={(e) => { e.stopPropagation(); handleAddNewImageClick(kf.id, 'below'); }}
+                    className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-all hover:scale-110 shadow-md hover:bg-blue-500 border-2 border-white"
+                    title="Insert Image Below"
+                >
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
+                </button>
+
                <div className="flex gap-3">
-                  <img 
-                    src={kf.image} 
-                    className="w-16 h-14 object-cover rounded-lg bg-slate-100 flex-shrink-0" 
-                    loading="lazy"
-                    decoding="async"
-                  />
+                  <div className="relative group/image">
+                    <img 
+                      src={kf.image} 
+                      className="w-16 h-14 object-cover rounded-lg bg-slate-100 flex-shrink-0" 
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleImageReplaceClick(kf.id);
+                      }}
+                      className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover/image:opacity-100 transition-opacity rounded-lg"
+                      title="Replace Image"
+                    >
+                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                      </svg>
+                    </button>
+                  </div>
                   <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-start mb-1">
                         <span className="text-[7px] font-black text-blue-500 uppercase tracking-widest">STAGE_{index.toString().padStart(2, '0')}</span>

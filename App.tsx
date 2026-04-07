@@ -1,18 +1,11 @@
 
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { Keyframe, GenerationStatus, Task, OverlayConfig } from './types';
+import { Keyframe, GenerationStatus, Task, OverlayConfig, EditState } from './types';
 import Timeline from './components/Timeline';
 import KeyframeList from './components/KeyframeList';
+import MatrixView from './components/MatrixView';
 import { loadData, saveData } from './services/storage';
 import { GoogleGenAI, Modality } from "@google/genai";
-
-interface EditState {
-  type: 'project-start' | 'project-end' | 'keyframe-subtitle' | 'keyframe-description' | 'keyframe-narration' | 'keyframe-start' | 'keyframe-end' | 'keyframe-progress' | 'task-name' | 'task-start' | 'task-end' | 'task-progress-month' | 'month-progress';
-  id: string;
-  label: string;
-  value: string;
-  dateContext?: Date;
-}
 
 const STORAGE_KEY = 'construction_sequence_pro_data';
 
@@ -23,77 +16,77 @@ const DEFAULT_CONFIG: OverlayConfig = {
   accentColor: '#1e3a8a',
   textColorPrimary: '#2563eb',
   textColorSecondary: '#64748b',
-  monthActiveBg: '#ff8585',
-  monthInactiveBg: '#fef1f1',
-  monthPastBg: '#e2e8f0',
-  monthNextBg: '#cbd5e1',
-  monthActiveScale: 1.25,
-  monthInactiveScale: 1.0,
-  monthActiveFontSize: 11,
-  monthTextColor: '#1e40af',
-  monthBorderRadius: 4,
+  monthActiveBg: '#e2dc8e',
+  monthInactiveBg: '#f3d2d2',
+  monthPastBg: '#b3b3b3',
+  monthNextBg: '#f3d2d2',
+  monthActiveScale: 1.15,
+  monthInactiveScale: 0.9,
+  monthActiveFontSize: 14,
+  monthTextColor: '#f5f5f5',
+  monthBorderRadius: 9,
   overlayOpacity: 0.95,
   fontSizeBase: 1.0,
-  progressStrokeWidth: 4,
+  progressStrokeWidth: 14,
   timelineHeight: 0.1,
   timelineLabelShow: true,
   timelineLabelText: 'TIMELINE',
-  timelineLabelColor: '#2563eb',
+  timelineLabelColor: '#b7c6e6',
   timelineLabelFontSize: 12,
   timelineLabelX: 0.04,
-  timelineLabelY: 0.5,
+  timelineLabelY: 0.24,
   timelineLabelFontFamily: 'Inter, sans-serif',
   timelineLabelFontWeight: '900',
   timelineProgressBarShow: false,
   timelineProgressBarColor: '#2563eb',
   timelineProgressBarHeight: 4,
   timelineProgressBarOpacity: 1.0,
-  circleX: 0.08,
-  circleY: 0.40,
-  circleScale: 1.0,
-  circleColor: '#2563eb',
+  circleX: 0.07,
+  circleY: 0.19,
+  circleScale: 2.1,
+  circleColor: '#d8556f',
   circleOpacity: 1.0,
   circleShowLabel: true,
-  circleRectShow: true,
-  circleRectColor: '#cccccc',
-  circleRectOpacity: 0.65,
-  circleRectWidth: 150,
+  circleRectShow: false,
+  circleRectColor: '#000000',
+  circleRectOpacity: 0.59,
+  circleRectWidth: 147,
   circleRectHeight: 500,
   circleRectBorderRadius: 4,
-  circleRectX: 0.08,
-  circleRectY: 0.40,
-  circleLabelPosition: 'right',
-  circleLabelDistance: 15,
+  circleRectX: 0.05,
+  circleRectY: 0.47,
+  circleLabelPosition: 'top',
+  circleLabelDistance: 9,
   circleLabelColor: '#64748b',
   circleLabelFontFamily: 'Inter, sans-serif',
-  circleLabelFontSize: 8,
+  circleLabelFontSize: 5,
   circleLabelLine1: 'PROJECT',
   circleLabelLine2: 'PROGRESS',
   timelineYearFontSize: 10,
-  timelineYearColor: '#1e3a8a',
+  timelineYearColor: '#41599b',
   timelineYearFontWeight: '900',
   timelineMonthFontSize: 9,
   timelineMonthFontWeight: '900',
   timelineMonthOpacity: 1.0,
   timelineBgColor: '#ffffff',
   taskX: 0.04,
-  taskY: 0.15,
+  taskY: 0.31,
   taskSpacingY: 0.15,
   taskPrimaryColor: '#ea580c',
-  taskCircleBgColor: 'rgba(255, 255, 255, 0.95)',
-  taskCircleScale: 1.0,
+  taskCircleBgColor: '#ffffff',
+  taskCircleScale: 1.8,
   taskLabelBgColor: '#5c3a33',
-  taskLabelBgOpacity: 0.95,
-  taskLabelBorderShow: true,
+  taskLabelBgOpacity: 0,
+  taskLabelBorderShow: false,
   taskOpacity: 1.0,
-  taskFontSize: 10,
+  taskFontSize: 7,
   taskFontFamily: 'Inter, sans-serif',
   taskFontWeight: '900',
-  taskLabelPosition: 'right',
+  taskLabelPosition: 'bottom',
   taskPercentFontSize: 10,
   narrationBarShow: true,
   narrationFontFamily: 'Inter, sans-serif',
-  narrationFontSize: 16,
+  narrationFontSize: 10,
 } as any;
 
 const isSameMonth = (d1: Date, d2: Date) => d1.getMonth() === d2.getMonth() && d1.getFullYear() === d2.getFullYear();
@@ -142,6 +135,9 @@ const App: React.FC = () => {
   const [projectStartDate, setProjectStartDate] = useState<Date>(new Date(2026, 0, 1));
   const [projectEndDate, setProjectEndDate] = useState<Date>(new Date(2027, 11, 31));
   const [keyframes, setKeyframes] = useState<Keyframe[]>([]);
+  const sortedKeyframes = useMemo(() => {
+    return [...keyframes].sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+  }, [keyframes]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [currentDate, setCurrentDate] = useState<Date>(new Date(2026, 0, 1));
   const [displayProgress, setDisplayProgress] = useState<number>(0);
@@ -149,6 +145,10 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'images' | 'tasks' | 'months' | 'design'>('images');
   const [overlayConfig, setOverlayConfig] = useState<OverlayConfig>(DEFAULT_CONFIG);
   const [openDesignSection, setOpenDesignSection] = useState<string | null>('circle_rect');
+  
+  const toggleAccordion = useCallback((section: string) => {
+    setOpenDesignSection(prev => prev === section ? null : section);
+  }, []);
   
   const [showWorkspaceTimeline, setShowWorkspaceTimeline] = useState(true);
   const [isExporting, setIsExporting] = useState(GenerationStatus.IDLE);
@@ -167,228 +167,260 @@ const App: React.FC = () => {
   // Voice Selection State
   const [voiceProvider, setVoiceProvider] = useState<VoiceProvider>('gemini'); // Default to Gemini
   const [googleLang, setGoogleLang] = useState<'vi' | 'en'>('vi');
-  
-  const exportCanvasRef = useRef<HTMLCanvasElement>(null);
-  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
-  const imageCache = useRef<Map<string, HTMLImageElement>>(new Map());
+  const [viewMode, setViewMode] = useState<'sequence' | 'matrix'>('sequence');
 
-  // Performance Optimization: Sort keyframes once when they change
-  const sortedKeyframes = useMemo(() => {
-    return [...keyframes].sort((a, b) => {
-      const aTime = a.startDate.getFullYear() * 12 + a.startDate.getMonth();
-      const bTime = b.startDate.getFullYear() * 12 + b.startDate.getMonth();
-      if (aTime !== bTime) return aTime - bTime;
-      return keyframes.indexOf(a) - keyframes.indexOf(b);
-    });
-  }, [keyframes]);
+  // --- WEBSOCKET SYNC LOGIC ---
+  const wsRef = useRef<WebSocket | null>(null);
+  const isRemoteUpdate = useRef(false);
+  const reconnectTimeoutRef = useRef<any>(null);
 
-  // Helper to get the definitive progress for a specific month
-  const getProgressForMonth = useCallback((date: Date) => {
-    const mKeyframes = sortedKeyframes.filter(k => isSameMonth(k.startDate, date));
-    return mKeyframes.length > 0 ? Math.max(...mKeyframes.map(k => k.progress)) : 0;
-  }, [sortedKeyframes]);
+  const [connectionStatus, setConnectionStatus] = useState<'connected' | 'disconnected' | 'connecting'>('connecting');
 
-  // Helper to determine the best video MIME type (Prefer MP4)
-  const getSupportedMimeType = () => {
-    const types = [
-      'video/mp4;codecs=avc1,mp4a.40.2',
-      'video/mp4',
-      'video/webm;codecs=h264',
-      'video/webm;codecs=vp9,opus',
-      'video/webm'
-    ];
-    for (const type of types) {
-      if (MediaRecorder.isTypeSupported(type)) {
-        return { mime: type, ext: type.includes('mp4') ? 'mp4' : 'webm' };
-      }
+  const connectWebSocket = useCallback(() => {
+    // Prevent multiple simultaneous connections
+    if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) {
+        return;
     }
-    return { mime: 'video/webm', ext: 'webm' };
-  };
 
-  useEffect(() => {
-    const loadVoices = () => {
-      const voices = window.speechSynthesis.getVoices();
-      const filtered = voices.filter(v => v.lang.includes('vi') || v.lang.includes('en'));
-      setAvailableVoices(filtered.length > 0 ? filtered : voices);
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}`;
+    console.log('Connecting to WebSocket:', wsUrl);
+    setConnectionStatus('connecting');
+    
+    const ws = new WebSocket(wsUrl);
+    wsRef.current = ws;
+    
+    ws.onopen = () => {
+      console.log('Connected to WebSocket');
+      setConnectionStatus('connected');
+      // Clear any pending reconnect attempts
+      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
     };
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+
+    ws.onmessage = (event) => {
+      // ... existing message handling ...
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'INIT' || data.type === 'STATE_UPDATED' || data.type === 'STATE_RESET') {
+          console.log('Received state update:', data.type);
+          const payload = data.payload;
+          
+          // Parse dates from ISO strings
+          const parsedKeyframes = (payload.keyframes || []).map((k: any) => ({
+            ...k,
+            startDate: new Date(k.startDate),
+            endDate: new Date(k.endDate)
+          }));
+          
+          const parsedTasks = (payload.tasks || []).map((t: any) => ({
+            ...t,
+            startDate: new Date(t.startDate),
+            endDate: new Date(t.endDate),
+            history: (t.history || []).map((h: any) => ({ ...h, date: new Date(h.date) }))
+          }));
+
+          isRemoteUpdate.current = true;
+          
+          setProjectStartDate(new Date(payload.projectStartDate));
+          setProjectEndDate(new Date(payload.projectEndDate));
+          setKeyframes(parsedKeyframes);
+          setTasks(parsedTasks);
+          if (payload.overlayConfig) setOverlayConfig(payload.overlayConfig);
+          
+          if (data.type === 'STATE_RESET') {
+              setCurrentDate(new Date(payload.projectStartDate));
+              setSelectedKeyframeId(null);
+              setIsResetting(false); // Stop loading state
+          }
+          
+          // Reset flag after render cycle (using timeout to be safe)
+          setTimeout(() => { isRemoteUpdate.current = false; }, 0);
+        }
+      } catch (e) {
+        console.error('Error parsing WS message:', e);
+      }
+    };
+
+    ws.onclose = () => {
+      console.log('WebSocket disconnected. Attempting to reconnect in 3s...');
+      setConnectionStatus('disconnected');
+      wsRef.current = null;
+      // Auto-reconnect after 3 seconds
+      reconnectTimeoutRef.current = setTimeout(connectWebSocket, 3000);
+    };
+
+    ws.onerror = (err) => {
+      console.error('WebSocket error:', err);
+      ws.close(); // Trigger onclose to reconnect
+    };
   }, []);
 
-  const formatDateLabel = (d: Date) => `${d.getMonth() + 1}/${d.getFullYear()}`;
-  const getMonthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}`;
+  useEffect(() => {
+    connectWebSocket();
+    return () => {
+      if (wsRef.current) wsRef.current.close();
+      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+    };
+  }, [connectWebSocket]);
 
-  const getEffectiveNarration = useCallback((kf: Keyframe) => {
-    if (!kf.usePreviousNarration) return kf.narration || kf.description;
-    const idx = sortedKeyframes.findIndex(item => item.id === kf.id);
-    if (idx > 0) return getEffectiveNarration(sortedKeyframes[idx - 1]);
-    return kf.narration || kf.description;
-  }, [sortedKeyframes]);
+  const syncState = (updates: Partial<{
+    projectStartDate: Date;
+    projectEndDate: Date;
+    keyframes: Keyframe[];
+    tasks: Task[];
+    overlayConfig: OverlayConfig;
+  }>) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      const payload: any = {};
+      if (updates.projectStartDate) payload.projectStartDate = updates.projectStartDate.toISOString();
+      if (updates.projectEndDate) payload.projectEndDate = updates.projectEndDate.toISOString();
+      if (updates.keyframes) payload.keyframes = updates.keyframes.map(k => ({
+        ...k,
+        startDate: k.startDate.toISOString(),
+        endDate: k.endDate.toISOString()
+      }));
+      if (updates.tasks) payload.tasks = updates.tasks.map(t => ({
+        ...t,
+        startDate: t.startDate.toISOString(),
+        endDate: t.endDate.toISOString(),
+         // history might need mapping if it has dates
+      }));
+      if (updates.overlayConfig) payload.overlayConfig = updates.overlayConfig;
 
-  const playAudioForPreview = (kf: Keyframe, narration: string): Promise<void> => {
-      return new Promise((resolve) => {
-          if (kf.audioData) {
-              const audio = new Audio(kf.audioData);
-              audio.onended = () => resolve();
-              audio.onerror = () => resolve();
-              audio.play().catch(() => resolve());
-              return;
-          }
-
-          if (!narration) { resolve(); return; }
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(narration);
-          if (availableVoices[selectedVoiceIndex]) {
-            utterance.voice = availableVoices[selectedVoiceIndex];
-          }
-          utterance.rate = 1.0;
-          utterance.pitch = 1.0;
-          utterance.onend = () => resolve();
-          utterance.onerror = () => resolve();
-          window.speechSynthesis.speak(utterance);
-      });
-  };
-
-  // --- NEW: CALCULATION LOGIC FOR SMOOTH DISTRIBUTION ---
-  const calculateInterpolationMap = (items: Keyframe[]) => {
-      const targets = new Map<string, { start: number, end: number }>();
-      
-      // 1. Group strictly by Month Key
-      const groupedByMonth = new Map<string, Keyframe[]>();
-      items.forEach(k => {
-          const key = `${k.startDate.getFullYear()}-${k.startDate.getMonth()}`;
-          if (!groupedByMonth.has(key)) groupedByMonth.set(key, []);
-          groupedByMonth.get(key)!.push(k);
-      });
-
-      // 2. Sort keys to iterate chronologically
-      const sortedKeys = Array.from(groupedByMonth.keys()).sort((a, b) => {
-          const [yA, mA] = a.split('-').map(Number);
-          const [yB, mB] = b.split('-').map(Number);
-          return yA !== yB ? yA - yB : mA - mB;
-      });
-
-      let runningProgress = 0;
-
-      // 3. Daisy-chain progress within each month
-      sortedKeys.forEach(key => {
-          const group = groupedByMonth.get(key)!;
-          const monthStart = runningProgress;
-          // The target for this month is the MAX progress set for any item in it
-          const monthEnd = Math.max(...group.map(k => k.progress));
-          
-          // Even distribution delta
-          const totalDelta = Math.max(0, monthEnd - monthStart);
-          const deltaPerFrame = totalDelta / group.length;
-
-          group.forEach((kf, index) => {
-              const s = monthStart + (index * deltaPerFrame);
-              const e = monthStart + ((index + 1) * deltaPerFrame);
-              targets.set(kf.id, { start: s, end: e });
-          });
-
-          runningProgress = monthEnd;
-      });
-
-      return targets;
-  };
-
-  const interpolationMap = useMemo(() => calculateInterpolationMap(sortedKeyframes), [sortedKeyframes]);
-
-  const handlePreview = async () => {
-    if (isPreviewing || isPreparingPreview) {
-      stopPreviewRef.current = true;
-      window.speechSynthesis.cancel();
-      setIsPreviewing(false);
-      setIsPreparingPreview(false);
-      return;
+      wsRef.current.send(JSON.stringify({
+        type: 'UPDATE_STATE',
+        payload
+      }));
     }
-    if (keyframes.length === 0) { alert("Vui lòng thêm Stage trước."); return; }
-    setIsPreparingPreview(true);
-    stopPreviewRef.current = false;
-    
-    // Calculate targets using the new robust method
-    const kfTargets = interpolationMap;
+  };
 
-    // Build preview blocks based on narration continuity
-    const blocks: { narration: string, audioData?: string, stages: Keyframe[] }[] = [];
-    
-    sortedKeyframes.forEach(kf => {
-      const currentNarration = getEffectiveNarration(kf);
-      if (blocks.length === 0 || !kf.usePreviousNarration || kf.audioData) {
-         blocks.push({ 
-             narration: currentNarration, 
-             audioData: kf.audioData, 
-             stages: [kf] 
-         });
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+
+  const handleResetData = () => {
+      setShowResetConfirm(true);
+  };
+
+  const [isResetting, setIsResetting] = useState(false);
+
+  const confirmReset = () => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          console.log('Sending RESET_STATE request via WebSocket...');
+          setIsResetting(true); // Start loading state
+          wsRef.current.send(JSON.stringify({ type: 'RESET_STATE' }));
+          setShowResetConfirm(false);
       } else {
-         blocks[blocks.length - 1].stages.push(kf);
+          console.warn('WebSocket not connected. Performing local reset only.');
+          // Local reset logic
+          const defaultStart = new Date(2026, 0, 1);
+          const defaultEnd = new Date(2027, 11, 31);
+          setProjectStartDate(defaultStart);
+          setProjectEndDate(defaultEnd);
+          setKeyframes([]);
+          setTasks([]);
+          setOverlayConfig(DEFAULT_CONFIG);
+          setCurrentDate(defaultStart);
+          setSelectedKeyframeId(null);
+          setShowResetConfirm(false);
       }
-    });
-
-    setIsPreparingPreview(false);
-    setIsPreviewing(true);
-    
-    for (let i = 0; i < blocks.length; i++) {
-      if (stopPreviewRef.current) break;
-      const block = blocks[i];
-      
-      const audioPromise = playAudioForPreview(block.stages[0], block.narration);
-      const stageDuration = MIN_STAGE_DURATION; 
-
-      for (const kf of block.stages) {
-        if (stopPreviewRef.current) break;
-        setSelectedKeyframeId(kf.id);
-        setCurrentDate(new Date(kf.startDate)); 
-        
-        const startTime = Date.now();
-        const targets = kfTargets.get(kf.id) || { start: 0, end: 0 };
-        const startVal = targets.start;
-        const endVal = targets.end;
-        
-        while (Date.now() - startTime < stageDuration * 1000) {
-          if (stopPreviewRef.current) break;
-          const elapsed = (Date.now() - startTime) / (stageDuration * 1000);
-          setDisplayProgress(startVal + (endVal - startVal) * elapsed);
-          await new Promise(r => requestAnimationFrame(r));
-        }
-        setDisplayProgress(endVal);
-      }
-      await audioPromise;
-    }
-    setIsPreviewing(false);
-    stopPreviewRef.current = false;
-    if (sortedKeyframes.length > 0) {
-        setSelectedKeyframeId(sortedKeyframes[0].id);
-        setCurrentDate(sortedKeyframes[0].startDate);
-        setDisplayProgress(getProgressForMonth(sortedKeyframes[0].startDate));
-    }
   };
 
+  // --- MODIFIED HANDLERS TO USE SYNC ---
+
+  const updateKeyframe = (id: string, updates: Partial<Keyframe>) => {
+    const newKeyframes = keyframes.map(k => k.id === id ? { ...k, ...updates } : k);
+    // Optimistic update
+    setKeyframes(newKeyframes);
+    // Sync
+    syncState({ keyframes: newKeyframes });
+  };
+  
   const handleBulkUploadReal = useCallback(() => {
     const input = document.createElement('input');
-    input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
+    input.type = 'file'; input.accept = 'image/*,audio/*'; input.multiple = true;
     input.onchange = async (e: any) => {
       const files: File[] = Array.from(e.target.files);
+      if (files.length === 0) return;
+
+      const imageFiles = files.filter(f => f.type.startsWith('image/'));
+      const audioFiles = files.filter(f => f.type.startsWith('audio/'));
+
+      // Sort image files by name to ensure chronological order if named sequentially
+      imageFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
       const newKeyframes: Keyframe[] = [];
-      let lastDate = sortedKeyframes.length > 0 ? new Date(sortedKeyframes[sortedKeyframes.length-1].startDate) : new Date(projectStartDate);
-      for (const file of files) {
+      // Determine starting date: either after the last existing keyframe or project start
+      let lastDate = sortedKeyframes.length > 0 
+        ? new Date(sortedKeyframes[sortedKeyframes.length-1].endDate) 
+        : new Date(projectStartDate);
+
+      for (const file of imageFiles) {
+        // Read file to base64
         const reader = new FileReader();
-        const promise = new Promise<string>((resolve) => { reader.onload = (re) => resolve(re.target?.result as string); });
+        const promise = new Promise<string>((resolve) => { 
+            reader.onload = (re) => resolve(re.target?.result as string); 
+        });
         reader.readAsDataURL(file);
         const base64 = await promise;
+
+        // Calculate dates
+        // If this is the very first keyframe being added and no keyframes exist, start at projectStartDate
+        // Otherwise, start where the last one ended (or increment month)
         const stageStart = new Date(lastDate);
-        if (keyframes.length > 0 || newKeyframes.length > 0) { stageStart.setMonth(stageStart.getMonth() + 1); }
-        const stageEnd = new Date(stageStart); stageEnd.setMonth(stageEnd.getMonth() + 1);
+        
+        // Default duration: 1 month
+        const stageEnd = new Date(stageStart); 
+        stageEnd.setMonth(stageEnd.getMonth() + 1);
+
+        // Use filename (without extension) as subtitle
+        const fileName = file.name.replace(/\.[^/.]+$/, "");
+
         const id = Math.random().toString(36).substring(2, 11);
+        
         newKeyframes.push({
-          id, image: base64, startDate: stageStart, endDate: stageEnd,
+          id, 
+          image: base64, 
+          startDate: stageStart, 
+          endDate: stageEnd,
           progress: Math.min(100, (keyframes.length + newKeyframes.length + 1) * 5),
-          subtitle: "GIAI ĐOẠN THI CÔNG", description: "Cập nhật tiến độ dự án.", narration: "Cập nhật tiến độ dự án.", usePreviousNarration: false
+          subtitle: fileName, // Use filename as subtitle
+          description: "Cập nhật tiến độ dự án.", 
+          narration: "Cập nhật tiến độ dự án.", 
+          usePreviousNarration: false
         });
-        lastDate = new Date(stageStart);
+        
+        // Update lastDate for the next iteration
+        lastDate = new Date(stageEnd);
       }
-      setKeyframes(prev => [...prev, ...newKeyframes]);
+      
+      let updatedList = [...keyframes, ...newKeyframes];
+
+      // Process audio files
+      for (const file of audioFiles) {
+        const audioBaseName = file.name.replace(/\.[^/.]+$/, "");
+        
+        // Find matching keyframe by subtitle (case-insensitive)
+        const matchIndex = updatedList.findIndex(k => 
+          k.subtitle.trim().toLowerCase() === audioBaseName.trim().toLowerCase()
+        );
+        
+        if (matchIndex !== -1) {
+          const reader = new FileReader();
+          const promise = new Promise<string>((resolve) => { 
+              reader.onload = (re) => resolve(re.target?.result as string); 
+          });
+          reader.readAsDataURL(file);
+          const base64 = await promise;
+          
+          updatedList[matchIndex] = {
+            ...updatedList[matchIndex],
+            audioData: base64,
+            audioName: file.name
+          };
+        }
+      }
+
+      setKeyframes(updatedList);
+      syncState({ keyframes: updatedList });
     };
     input.click();
   }, [keyframes, projectStartDate, sortedKeyframes]);
@@ -401,13 +433,123 @@ const App: React.FC = () => {
       endDate: new Date(projectEndDate),
       x: 0, y: 0, visible: true, history: []
     };
-    setTasks(prev => [...prev, newTask]);
+    const updatedTasks = [...tasks, newTask];
+    setTasks(updatedTasks);
+    syncState({ tasks: updatedTasks });
     setActiveTab('tasks');
   };
 
   const handleRemoveTask = (id: string) => {
-    setTasks(prev => prev.filter(t => t.id !== id));
+    const updatedTasks = tasks.filter(t => t.id !== id);
+    setTasks(updatedTasks);
+    syncState({ tasks: updatedTasks });
   };
+
+  const bulkUpdateKeyframes = (updates: { id: string, data: Partial<Keyframe> }[]) => {
+    const newKeyframes = [...keyframes];
+    let hasChanges = false;
+    updates.forEach(u => {
+      const index = newKeyframes.findIndex(k => k.id === u.id);
+      if (index !== -1) {
+        newKeyframes[index] = { ...newKeyframes[index], ...u.data };
+        hasChanges = true;
+      }
+    });
+    if (hasChanges) {
+      setKeyframes(newKeyframes);
+      syncState({ keyframes: newKeyframes });
+    }
+  };
+
+  const duplicateKeyframe = (id: string) => {
+    const index = keyframes.findIndex(k => k.id === id);
+    if (index === -1) return;
+    
+    const source = keyframes[index];
+    const duration = source.endDate.getTime() - source.startDate.getTime();
+    const newStartDate = new Date(source.endDate);
+    const newEndDate = new Date(newStartDate.getTime() + duration);
+
+    const newKeyframe: Keyframe = {
+      ...source,
+      id: Date.now().toString(),
+      subtitle: `${source.subtitle} (Copy)`,
+      startDate: newStartDate,
+      endDate: newEndDate,
+    };
+    
+    const newKeyframes = [...keyframes];
+    // Insert after the source
+    newKeyframes.splice(index + 1, 0, newKeyframe);
+    
+    setKeyframes(newKeyframes);
+    syncState({ keyframes: newKeyframes });
+  };
+
+  const handleImportData = ({ keyframes: importedKeyframes, config: importedConfig }: { keyframes: Partial<Keyframe>[], config: Partial<OverlayConfig> }) => {
+    let newConfig = overlayConfig;
+    if (Object.keys(importedConfig).length > 0) {
+      newConfig = { ...overlayConfig, ...importedConfig };
+      setOverlayConfig(newConfig);
+    }
+
+    if (importedKeyframes.length > 0) {
+        // Create a copy of current keyframes with their original indices
+        const indexedKeyframes = keyframes.map((kf, index) => ({ kf, index }));
+        
+        // Sort to match MatrixView's display order (and thus Excel row order)
+        indexedKeyframes.sort((a, b) => {
+          const aTime = a.kf.startDate.getFullYear() * 12 + a.kf.startDate.getMonth();
+          const bTime = b.kf.startDate.getFullYear() * 12 + b.kf.startDate.getMonth();
+          if (aTime !== bTime) return aTime - bTime;
+          return a.index - b.index;
+        });
+
+        const newKeyframes = [...keyframes];
+
+        // Apply updates or create new keyframes
+        importedKeyframes.forEach((imported, i) => {
+          if (i < indexedKeyframes.length) {
+            // Update existing keyframe
+            const originalIndex = indexedKeyframes[i].index;
+            newKeyframes[originalIndex] = {
+              ...newKeyframes[originalIndex],
+              ...imported,
+              subtitle: imported.subtitle ?? newKeyframes[originalIndex].subtitle,
+              startDate: imported.startDate ?? newKeyframes[originalIndex].startDate,
+              endDate: imported.endDate ?? newKeyframes[originalIndex].endDate,
+              progress: imported.progress ?? newKeyframes[originalIndex].progress,
+              narration: imported.narration ?? newKeyframes[originalIndex].narration,
+            };
+          } else {
+            // Create new keyframe (for rows that don't match existing count)
+            const newId = Math.random().toString(36).substring(2, 11);
+            // Default values for required fields not in Excel
+            const newKf: Keyframe = {
+                id: newId,
+                image: "", // Placeholder, user will need to upload image
+                subtitle: imported.subtitle || `Stage ${i + 1}`,
+                description: "",
+                startDate: imported.startDate || new Date(projectStartDate),
+                endDate: imported.endDate || new Date(projectEndDate),
+                progress: imported.progress || 0,
+                narration: imported.narration || "",
+                usePreviousNarration: false,
+                ...imported as any // Spread imported to override defaults
+            };
+            newKeyframes.push(newKf);
+          }
+        });
+
+        setKeyframes(newKeyframes);
+        syncState({ keyframes: newKeyframes, overlayConfig: newConfig });
+        alert(`Import successful! ${importedKeyframes.length} stages processed.`);
+    } else if (Object.keys(importedConfig).length > 0) {
+        syncState({ overlayConfig: newConfig });
+        alert('Config updated!');
+    }
+  };
+
 
   const projectMonths = useMemo(() => {
     const m = [];
@@ -451,6 +593,381 @@ const App: React.FC = () => {
             }
         };
     });
+  };
+
+  const updateOverlayConfig = (updates: Partial<OverlayConfig> | ((prev: OverlayConfig) => Partial<OverlayConfig>)) => {
+      setOverlayConfig(prev => {
+          const newConfig = typeof updates === 'function' ? { ...prev, ...updates(prev) } : { ...prev, ...updates };
+          syncState({ overlayConfig: newConfig });
+          return newConfig;
+      });
+  };
+
+  const getEffectiveNarration = useCallback((kf: Keyframe) => {
+    if (kf.usePreviousNarration) {
+      const index = sortedKeyframes.findIndex(k => k.id === kf.id);
+      if (index > 0) return sortedKeyframes[index - 1].narration || "";
+    }
+    return kf.narration || "";
+  }, [sortedKeyframes]);
+
+  const interpolationMap = useMemo(() => {
+    const map = new Map<string, { start: number, end: number }>();
+    
+    let i = 0;
+    let currentStartProgress = 0;
+    
+    while (i < sortedKeyframes.length) {
+      const targetProgress = sortedKeyframes[i].progress;
+      
+      let j = i;
+      while (j < sortedKeyframes.length && sortedKeyframes[j].progress === targetProgress) {
+        j++;
+      }
+      
+      const count = j - i;
+      const progressDelta = targetProgress - currentStartProgress;
+      const step = progressDelta / count;
+      
+      for (let k = 0; k < count; k++) {
+        const kf = sortedKeyframes[i + k];
+        const start = currentStartProgress + k * step;
+        const end = currentStartProgress + (k + 1) * step;
+        map.set(kf.id, { start, end });
+      }
+      
+      currentStartProgress = targetProgress;
+      i = j;
+    }
+    
+    return map;
+  }, [sortedKeyframes]);
+
+  const getProgressForMonth = useCallback((date: Date) => {
+    const kf = sortedKeyframes.find(k => 
+      k.startDate.getMonth() === date.getMonth() && 
+      k.startDate.getFullYear() === date.getFullYear()
+    );
+    if (kf) {
+       return kf.progress;
+    }
+    // Fallback: find last keyframe before date
+    const lastKf = [...sortedKeyframes].reverse().find(k => k.startDate <= date);
+    return lastKf ? lastKf.progress : 0;
+  }, [sortedKeyframes]);
+
+  const formatDateLabel = (date: Date) => {
+    return `${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getFullYear()}`;
+  };
+
+  const exportCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const imageCache = useRef<Map<string, HTMLImageElement>>(new Map());
+
+  const getMonthKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}`;
+
+  const getSupportedMimeType = () => {
+    const types = [
+      { mime: "video/webm;codecs=vp9", ext: "webm" },
+      { mime: "video/webm;codecs=vp8", ext: "webm" },
+      { mime: "video/webm", ext: "webm" },
+      { mime: "video/mp4", ext: "mp4" },
+    ];
+    for (const t of types) {
+      if (MediaRecorder.isTypeSupported(t.mime)) return t;
+    }
+    return { mime: "", ext: "" };
+  };
+
+  const handlePreview = async () => {
+    if (isPreviewing) {
+      setIsPreviewing(false);
+      stopPreviewRef.current = true;
+      return;
+    }
+
+    if (keyframes.length === 0) { alert("Vui lòng thêm Stage trước."); return; }
+
+    setIsPreparingPreview(true);
+    setStatusMessage("Preparing Preview...");
+    stopPreviewRef.current = false;
+
+    // Use preview canvas or fallback to export canvas if preview is not available
+    const canvas = previewCanvasRef.current || exportCanvasRef.current;
+    if (!canvas) { setIsPreparingPreview(false); return; }
+
+    const width = canvas.width;
+    const height = canvas.height;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) { setIsPreparingPreview(false); return; }
+
+    // --- PHASE 1: AUDIO DECODING & DURATION CALCULATION ---
+    const sampleRate = 44100;
+    const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate });
+    await audioCtx.resume();
+    
+    let ai: GoogleGenAI | null = null;
+    if (voiceProvider === 'gemini') {
+        ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    }
+
+    // Metadata Array: Stores exact timing for every stage
+    const stageMetadata: {
+        kf: Keyframe;
+        audioBuffer: AudioBuffer | null;
+        duration: number;
+        startTime: number;
+    }[] = [];
+
+    let currentTimelineTime = 0;
+
+    // Loop through all stages to calculate exact durations first
+    for (let i = 0; i < sortedKeyframes.length; i++) {
+        if (stopPreviewRef.current) { setIsPreparingPreview(false); audioCtx.close(); return; }
+
+        const kf = sortedKeyframes[i];
+        
+        let narration = "";
+        let audioBuffer: AudioBuffer | null = null;
+        
+        const shouldGenerateAudio = !kf.usePreviousNarration || kf.audioData;
+        narration = getEffectiveNarration(kf);
+
+        if (shouldGenerateAudio) {
+             try {
+                if (kf.audioData) {
+                    setStatusMessage(`Analyzing Audio Stage ${i+1}/${sortedKeyframes.length}...`);
+                    const response = await fetch(kf.audioData);
+                    const arrayBuffer = await response.arrayBuffer();
+                    audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                } 
+                else if (voiceProvider === 'gemini' && ai && narration.trim()) {
+                    setStatusMessage(`Generating AI Voice Stage ${i+1}/${sortedKeyframes.length}...`);
+                    const response = await ai.models.generateContent({
+                        model: "gemini-2.5-flash-preview-tts",
+                        contents: [{ parts: [{ text: narration }] }],
+                        config: { responseModalities: [Modality.AUDIO], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
+                    });
+                    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                    if (base64Audio) {
+                        const binaryString = atob(base64Audio);
+                        const bytes = new Uint8Array(binaryString.length);
+                        for (let k = 0; k < binaryString.length; k++) bytes[k] = binaryString.charCodeAt(k);
+                        
+                        try {
+                            audioBuffer = await audioCtx.decodeAudioData(bytes.buffer.slice(0)); 
+                        } catch (e) {
+                            // Fallback manual decode if needed (assume 24khz from Gemini)
+                            const dataInt16 = new Int16Array(bytes.buffer);
+                            audioBuffer = audioCtx.createBuffer(1, dataInt16.length, 24000);
+                            const cd = audioBuffer.getChannelData(0);
+                            for(let k=0; k<dataInt16.length; k++) cd[k] = dataInt16[k] / 32768.0;
+                        }
+                    }
+                } 
+                else if (voiceProvider === 'google' && narration.trim()) {
+                    setStatusMessage(`Fetching TTS Stage ${i+1}...`);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&q=${encodeURIComponent(narration)}&tl=${googleLang}`;
+                    const res = await fetch(url);
+                    if (res.ok) audioBuffer = await audioCtx.decodeAudioData(await res.arrayBuffer());
+                }
+            } catch (e) {
+                console.error("Audio error skipped for stage", i, e);
+            }
+        }
+
+        // DYNAMIC DURATION LOGIC:
+        const stageDuration = audioBuffer ? Math.max(MIN_STAGE_DURATION, audioBuffer.duration) : MIN_STAGE_DURATION;
+        
+        stageMetadata.push({
+            kf,
+            audioBuffer,
+            duration: stageDuration,
+            startTime: currentTimelineTime
+        });
+
+        currentTimelineTime += stageDuration;
+    }
+
+    const totalDuration = currentTimelineTime;
+    const INTRO_DURATION = 3.0; 
+    const FLY_IN_DURATION = 1.2; 
+    const CIRCLE_BG_FADE_DURATION = 0.8; 
+
+    // --- PHASE 2: MIX MASTER AUDIO TRACK ---
+    setStatusMessage("Mastering Audio Track...");
+    // Create one big buffer for the whole video (including Intro)
+    const masterBuffer = audioCtx.createBuffer(1, Math.ceil(sampleRate * (totalDuration + INTRO_DURATION)) + sampleRate, sampleRate); 
+    const channelData = masterBuffer.getChannelData(0);
+
+    stageMetadata.forEach(meta => {
+        if (meta.audioBuffer) {
+            const incomingData = meta.audioBuffer.getChannelData(0);
+            // Offset audio start by INTRO_DURATION
+            const startIdx = Math.floor((meta.startTime + INTRO_DURATION) * sampleRate);
+            for(let i=0; i<incomingData.length; i++) {
+                if (startIdx + i < channelData.length) {
+                    channelData[startIdx + i] = incomingData[i];
+                }
+            }
+        }
+    });
+
+    // --- PHASE 3: ASSET PRELOAD ---
+    setStatusMessage("Pre-loading High Res Images...");
+    const preloadedImages = new Map<string, HTMLImageElement>();
+    for (const kf of sortedKeyframes) {
+        if (kf.image) {
+            try { preloadedImages.set(kf.id, await loadImage(kf.image)); } catch(e) {}
+        }
+    }
+
+    // --- PHASE 4: PLAYBACK ---
+    setStatusMessage("Starting Preview...");
+    setIsPreparingPreview(false);
+    setIsPreviewing(true);
+    
+    // Setup Audio Destination
+    const masterSource = audioCtx.createBufferSource();
+    masterSource.buffer = masterBuffer;
+    masterSource.connect(audioCtx.destination);
+    masterSource.start();
+    
+    const startTime = audioCtx.currentTime;
+    
+    // --- SMOOTH INTERPOLATION CALCULATOR FOR EXPORT ---
+    // Use the same robust calculation method as Preview
+    const kfTargets = interpolationMap;
+    
+    const easeOutCubic = (x: number): number => {
+        return 1 - Math.pow(1 - x, 3);
+    };
+
+    let isFinalFrameRendered = false;
+
+    const renderFrame = async () => {
+        if (stopPreviewRef.current) {
+            masterSource.stop();
+            audioCtx.close();
+            setIsPreviewing(false);
+            return;
+        }
+
+        const now = audioCtx.currentTime;
+        let elapsed = now - startTime;
+
+        if (elapsed >= (totalDuration + INTRO_DURATION)) {
+            if (!isFinalFrameRendered) {
+                elapsed = totalDuration + INTRO_DURATION;
+                isFinalFrameRendered = true;
+            } else {
+                masterSource.stop();
+                audioCtx.close();
+                setIsPreviewing(false);
+                return;
+            }
+        }
+
+        // INTRO PHASE
+        if (elapsed < INTRO_DURATION) {
+            let flyInProgress = 1.0;
+            let circleBgFadeProgress = 0.0;
+            let taskFadeProgress = 0.0;
+
+            if (elapsed < FLY_IN_DURATION) {
+                // Phase 1: Fly In (0 to 1.2s)
+                flyInProgress = easeOutCubic(elapsed / FLY_IN_DURATION);
+                circleBgFadeProgress = 0.0;
+                taskFadeProgress = 0.0; 
+            } else if (elapsed < (FLY_IN_DURATION + CIRCLE_BG_FADE_DURATION)) {
+                // Phase 2: Circle BG Fade In (1.2s to 2.0s)
+                flyInProgress = 1.0;
+                const fadeElapsed = elapsed - FLY_IN_DURATION;
+                circleBgFadeProgress = Math.min(1, fadeElapsed / CIRCLE_BG_FADE_DURATION);
+                taskFadeProgress = 0.0;
+            } else {
+                // Phase 3: Tasks Fade In (2.0s to 3.0s)
+                flyInProgress = 1.0;
+                circleBgFadeProgress = 1.0;
+                const fadeStart = FLY_IN_DURATION + CIRCLE_BG_FADE_DURATION;
+                const fadeDuration = INTRO_DURATION - fadeStart;
+                const fadeElapsed = elapsed - fadeStart;
+                taskFadeProgress = Math.min(1, fadeElapsed / fadeDuration);
+            }
+            
+            // Render first keyframe during intro
+            const firstMeta = stageMetadata[0];
+            if (firstMeta) {
+                const kf = firstMeta.kf;
+                const targets = kfTargets.get(kf.id) || { start: 0, end: 0 };
+                const img = preloadedImages.get(kf.id) || null;
+                
+                // During intro, progress is at start value
+                await drawSceneToCanvas(ctx, kf.startDate, width, height, "", kf, 0, targets.start, img, overlayConfig, tasks, flyInProgress, taskFadeProgress, circleBgFadeProgress);
+            }
+        } 
+        // MAIN CONTENT PHASE
+        else {
+            const adjustedElapsed = elapsed - INTRO_DURATION;
+            
+            // Robust activeIdx lookup (better than findIndex)
+            let activeIdx = 0;
+            for (let i = 0; i < stageMetadata.length; i++) {
+                const m = stageMetadata[i];
+                if (adjustedElapsed >= m.startTime && adjustedElapsed < (m.startTime + m.duration)) {
+                    activeIdx = i;
+                    break;
+                }
+            }
+            // Fallback
+            if (adjustedElapsed >= stageMetadata[stageMetadata.length - 1].startTime + stageMetadata[stageMetadata.length - 1].duration) {
+                    activeIdx = stageMetadata.length - 1;
+            }
+
+            const meta = stageMetadata[activeIdx];
+            const kf = meta.kf;
+            
+            // Retrieve strictly calculated interpolation targets
+            const targets = kfTargets.get(kf.id) || { start: 0, end: 0 };
+            const startVal = targets.start;
+            const endVal = targets.end;
+
+            // Linear Time Progress within this specific frame
+            const stageProgress = Math.min(1, Math.max(0, (adjustedElapsed - meta.startTime) / meta.duration));
+            
+            // INTERPOLATE PROGRESS
+            const displayPercent = startVal + (endVal - startVal) * stageProgress;
+            
+            // INTERPOLATE DATE
+            const startMs = kf.startDate.getTime();
+            const endMs = kf.endDate.getTime();
+            const currentMs = startMs + (endMs - startMs) * stageProgress;
+            const interpolatedDate = new Date(currentMs);
+            
+            // Get Image
+            const img = preloadedImages.get(kf.id) || null;
+            
+            // Crossfade logic
+            let prevImg = null;
+            let transitionProgress = 1.0;
+            const TRANSITION_DURATION = 1.0; // 1 second crossfade
+            
+            if (activeIdx > 0) {
+                const timeInStage = adjustedElapsed - meta.startTime;
+                if (timeInStage < TRANSITION_DURATION) {
+                    prevImg = preloadedImages.get(stageMetadata[activeIdx - 1].kf.id) || null;
+                    transitionProgress = timeInStage / TRANSITION_DURATION;
+                }
+            }
+            
+            // Draw Frame (introProgress = 1, taskFadeProgress = 1, circleBgFadeProgress = 1)
+            await drawSceneToCanvas(ctx, interpolatedDate, width, height, getEffectiveNarration(kf), kf, 0, displayPercent, img, overlayConfig, tasks, 1.0, 1.0, 1.0, prevImg, transitionProgress);
+        }
+        
+        requestAnimationFrame(renderFrame);
+    };
+    
+    requestAnimationFrame(renderFrame);
   };
 
   // --------------------------------------------------------------------------------
@@ -559,17 +1076,21 @@ const App: React.FC = () => {
     }
 
     const totalDuration = currentTimelineTime;
+    const INTRO_DURATION = 3.0; // Increased to 3.0s for 3-phase intro
+    const FLY_IN_DURATION = 1.2; // First 1.2s for Fly In
+    const CIRCLE_BG_FADE_DURATION = 0.8; // Next 0.8s for Circle BG Fade
 
     // --- PHASE 2: MIX MASTER AUDIO TRACK ---
     setStatusMessage("Mastering Audio Track...");
-    // Create one big buffer for the whole video
-    const masterBuffer = audioCtx.createBuffer(1, Math.ceil(sampleRate * totalDuration) + sampleRate, sampleRate); 
+    // Create one big buffer for the whole video (including Intro)
+    const masterBuffer = audioCtx.createBuffer(1, Math.ceil(sampleRate * (totalDuration + INTRO_DURATION)) + sampleRate, sampleRate); 
     const channelData = masterBuffer.getChannelData(0);
 
     stageMetadata.forEach(meta => {
         if (meta.audioBuffer) {
             const incomingData = meta.audioBuffer.getChannelData(0);
-            const startIdx = Math.floor(meta.startTime * sampleRate);
+            // Offset audio start by INTRO_DURATION
+            const startIdx = Math.floor((meta.startTime + INTRO_DURATION) * sampleRate);
             for(let i=0; i<incomingData.length; i++) {
                 if (startIdx + i < channelData.length) {
                     channelData[startIdx + i] = incomingData[i];
@@ -637,50 +1158,126 @@ const App: React.FC = () => {
     const FPS = 30;
     const FRAME_INTERVAL = 1000 / FPS;
 
+    const easeOutCubic = (x: number): number => {
+        return 1 - Math.pow(1 - x, 3);
+    };
+
+    let isFinalFrameRendered = false;
+
     const renderFrame = async () => {
         const now = audioCtx.currentTime;
-        const elapsed = now - startTime;
+        let elapsed = now - startTime;
 
-        if (elapsed >= totalDuration) {
-            recorder.stop();
-            return;
-        }
-
-        setStatusMessage(`Rendering: ${elapsed.toFixed(1)}s / ${totalDuration.toFixed(1)}s`);
-
-        // Robust activeIdx lookup (better than findIndex)
-        let activeIdx = 0;
-        for (let i = 0; i < stageMetadata.length; i++) {
-            const m = stageMetadata[i];
-            if (elapsed >= m.startTime && elapsed < (m.startTime + m.duration)) {
-                activeIdx = i;
-                break;
+        if (elapsed >= (totalDuration + INTRO_DURATION)) {
+            if (!isFinalFrameRendered) {
+                elapsed = totalDuration + INTRO_DURATION;
+                isFinalFrameRendered = true;
+            } else {
+                if (videoTrack.requestFrame) videoTrack.requestFrame();
+                setTimeout(() => {
+                    recorder.stop();
+                }, 100);
+                return;
             }
         }
-        // Fallback
-        if (elapsed >= stageMetadata[stageMetadata.length - 1].startTime + stageMetadata[stageMetadata.length - 1].duration) {
-             activeIdx = stageMetadata.length - 1;
+
+        setStatusMessage(`Rendering: ${elapsed.toFixed(1)}s / ${(totalDuration + INTRO_DURATION).toFixed(1)}s`);
+
+        // INTRO PHASE
+        if (elapsed < INTRO_DURATION) {
+            let flyInProgress = 1.0;
+            let circleBgFadeProgress = 0.0;
+            let taskFadeProgress = 0.0;
+
+            if (elapsed < FLY_IN_DURATION) {
+                // Phase 1: Fly In (0 to 1.2s)
+                flyInProgress = easeOutCubic(elapsed / FLY_IN_DURATION);
+                circleBgFadeProgress = 0.0;
+                taskFadeProgress = 0.0; 
+            } else if (elapsed < (FLY_IN_DURATION + CIRCLE_BG_FADE_DURATION)) {
+                // Phase 2: Circle BG Fade In (1.2s to 2.0s)
+                flyInProgress = 1.0;
+                const fadeElapsed = elapsed - FLY_IN_DURATION;
+                circleBgFadeProgress = Math.min(1, fadeElapsed / CIRCLE_BG_FADE_DURATION);
+                taskFadeProgress = 0.0;
+            } else {
+                // Phase 3: Tasks Fade In (2.0s to 3.0s)
+                flyInProgress = 1.0;
+                circleBgFadeProgress = 1.0;
+                const fadeStart = FLY_IN_DURATION + CIRCLE_BG_FADE_DURATION;
+                const fadeDuration = INTRO_DURATION - fadeStart;
+                const fadeElapsed = elapsed - fadeStart;
+                taskFadeProgress = Math.min(1, fadeElapsed / fadeDuration);
+            }
+            
+            // Render first keyframe during intro
+            const firstMeta = stageMetadata[0];
+            if (firstMeta) {
+                const kf = firstMeta.kf;
+                const targets = kfTargets.get(kf.id) || { start: 0, end: 0 };
+                const img = preloadedImages.get(kf.id) || null;
+                
+                // During intro, progress is at start value
+                await drawSceneToCanvas(ctx, kf.startDate, width, height, "", kf, 0, targets.start, img, overlayConfig, tasks, flyInProgress, taskFadeProgress, circleBgFadeProgress);
+            }
+        } 
+        // MAIN CONTENT PHASE
+        else {
+            const adjustedElapsed = elapsed - INTRO_DURATION;
+            
+            // Robust activeIdx lookup (better than findIndex)
+            let activeIdx = 0;
+            for (let i = 0; i < stageMetadata.length; i++) {
+                const m = stageMetadata[i];
+                if (adjustedElapsed >= m.startTime && adjustedElapsed < (m.startTime + m.duration)) {
+                    activeIdx = i;
+                    break;
+                }
+            }
+            // Fallback
+            if (adjustedElapsed >= stageMetadata[stageMetadata.length - 1].startTime + stageMetadata[stageMetadata.length - 1].duration) {
+                    activeIdx = stageMetadata.length - 1;
+            }
+
+            const meta = stageMetadata[activeIdx];
+            const kf = meta.kf;
+            
+            // Retrieve strictly calculated interpolation targets
+            const targets = kfTargets.get(kf.id) || { start: 0, end: 0 };
+            const startVal = targets.start;
+            const endVal = targets.end;
+
+            // Linear Time Progress within this specific frame
+            const stageProgress = Math.min(1, Math.max(0, (adjustedElapsed - meta.startTime) / meta.duration));
+            
+            // INTERPOLATE PROGRESS
+            const displayPercent = startVal + (endVal - startVal) * stageProgress;
+            
+            // INTERPOLATE DATE
+            const startMs = kf.startDate.getTime();
+            const endMs = kf.endDate.getTime();
+            const currentMs = startMs + (endMs - startMs) * stageProgress;
+            const interpolatedDate = new Date(currentMs);
+            
+            // Get Image
+            const img = preloadedImages.get(kf.id) || null;
+            
+            // Crossfade logic
+            let prevImg = null;
+            let transitionProgress = 1.0;
+            const TRANSITION_DURATION = 1.0; // 1 second crossfade
+            
+            if (activeIdx > 0) {
+                const timeInStage = adjustedElapsed - meta.startTime;
+                if (timeInStage < TRANSITION_DURATION) {
+                    prevImg = preloadedImages.get(stageMetadata[activeIdx - 1].kf.id) || null;
+                    transitionProgress = timeInStage / TRANSITION_DURATION;
+                }
+            }
+            
+            // Draw Frame (introProgress = 1, taskFadeProgress = 1, circleBgFadeProgress = 1)
+            await drawSceneToCanvas(ctx, interpolatedDate, width, height, getEffectiveNarration(kf), kf, 0, displayPercent, img, overlayConfig, tasks, 1.0, 1.0, 1.0, prevImg, transitionProgress);
         }
-
-        const meta = stageMetadata[activeIdx];
-        const kf = meta.kf;
-        
-        // Retrieve strictly calculated interpolation targets
-        const targets = kfTargets.get(kf.id) || { start: 0, end: 0 };
-        const startVal = targets.start;
-        const endVal = targets.end;
-
-        // Linear Time Progress within this specific frame
-        const stageProgress = Math.min(1, Math.max(0, (elapsed - meta.startTime) / meta.duration));
-        
-        // INTERPOLATE
-        const displayPercent = startVal + (endVal - startVal) * stageProgress;
-        
-        // Get Image
-        const img = preloadedImages.get(kf.id) || null;
-        
-        // Draw Frame
-        await drawSceneToCanvas(ctx, kf.startDate, width, height, getEffectiveNarration(kf), kf, 0, displayPercent, img, overlayConfig, tasks);
         
         if (videoTrack.requestFrame) videoTrack.requestFrame();
 
@@ -688,7 +1285,7 @@ const App: React.FC = () => {
             renderFrame();
         }, FRAME_INTERVAL);
     };
-
+    
     renderFrame();
   };
 
@@ -703,7 +1300,12 @@ const App: React.FC = () => {
     prevProgressValue: number = 0,
     preloadedImage: HTMLImageElement | null = null,
     config: OverlayConfig = overlayConfig,
-    projectTasks: Task[] = tasks
+    projectTasks: Task[] = tasks,
+    introProgress: number = 1.0, // Fly In Progress (0 to 1)
+    taskFadeProgress: number = 1.0, // Task Fade In Progress (0 to 1)
+    circleBgFadeProgress: number = 1.0, // Circle BG Fade In Progress (0 to 1)
+    prevImage: HTMLImageElement | null = null,
+    transitionProgress: number = 1.0
   ) => {
     const VW = width / 100; 
 
@@ -712,24 +1314,60 @@ const App: React.FC = () => {
     ctx.fillStyle = '#0f172a'; 
     ctx.fillRect(0, 0, width, height); 
 
+    // Draw Previous Image (if transitioning)
+    if (prevImage && transitionProgress < 1.0) {
+        ctx.save();
+        ctx.globalAlpha = 1.0;
+        const imgRatio = prevImage.width / prevImage.height, canvasRatio = width / height;
+        let dW, dH, oX, oY;
+        if (imgRatio > canvasRatio) { dH = height; dW = prevImage.width * (height / prevImage.height); oX = -(dW - width) / 2; oY = 0; }
+        else { dW = width; dH = prevImage.height * (width / prevImage.width); oX = 0; oY = -(dH - height) / 2; }
+        ctx.drawImage(prevImage, oX, oY, dW, dH);
+        ctx.restore();
+    }
+
     if (preloadedImage) {
+        ctx.save();
+        ctx.globalAlpha = transitionProgress; // Fade in new image
         const imgRatio = preloadedImage.width / preloadedImage.height, canvasRatio = width / height;
         let dW, dH, oX, oY;
         if (imgRatio > canvasRatio) { dH = height; dW = preloadedImage.width * (height / preloadedImage.height); oX = -(dW - width) / 2; oY = 0; }
         else { dW = width; dH = preloadedImage.height * (width / preloadedImage.width); oX = 0; oY = -(dH - height) / 2; }
+        
+        // Ken Burns effect (slow zoom in)
+        // Zoom from 1.0 to 1.05 over the stage duration
+        // We can approximate stage duration by using animFactor if we pass it, but let's just use a simple scale
+        // Actually, let's keep it simple with just crossfade first to ensure it works perfectly.
+        
         ctx.drawImage(preloadedImage, oX, oY, dW, dH);
+        ctx.restore();
     }
 
     // 1. LAYER 30: Circle Background Rectangle
+    // Animate with Circle (Fly in from top) AND Fade In
+    const circleFlyOffset = (height * 0.5) * (1 - introProgress); // Fly in from 50% height above
+    
     if (config.circleRectShow) {
-      ctx.globalAlpha = config.circleRectOpacity; ctx.fillStyle = config.circleRectColor;
+      ctx.save();
+      ctx.translate(0, -circleFlyOffset); // Apply fly-in
+      
+      // Apply Fade In for Circle BG
+      ctx.globalAlpha = config.circleRectOpacity * circleBgFadeProgress; 
+      
+      ctx.fillStyle = config.circleRectColor;
       const rectW = config.circleRectWidth * config.circleScale, rectH = config.circleRectHeight * config.circleScale;
       const rx = (width * config.circleRectX) - rectW / 2, ry = (height * config.circleRectY) - rectH / 2;
       drawRoundRect(ctx, rx, ry, rectW, rectH, config.circleRectBorderRadius * config.circleScale); ctx.fill();
       ctx.globalAlpha = 1.0;
+      
+      ctx.restore();
     }
 
     // 2. LAYER 40: Task Content
+    // Apply Fade In Animation
+    ctx.save();
+    ctx.globalAlpha = taskFadeProgress; // Apply fade in
+
     const curTime = date.getTime();
     const currentActiveTasks = projectTasks.filter(t => t.visible && curTime >= t.startDate.getTime() && curTime <= t.endDate.getTime());
     const taskCircleRadius = 30 * config.fontSizeBase * (config.taskCircleScale || 1.0);
@@ -739,7 +1377,10 @@ const App: React.FC = () => {
       const yOffset = (height * config.taskY) + (i * height * config.taskSpacingY);
       const tx = (width * config.taskX) + taskCircleRadius, ty = yOffset + taskCircleRadius;
       
-      ctx.globalAlpha = config.taskOpacity;
+      // Use config.taskOpacity combined with fade progress
+      const baseOpacity = config.taskOpacity;
+      
+      ctx.globalAlpha = baseOpacity * taskFadeProgress;
       ctx.fillStyle = config.taskCircleBgColor; ctx.beginPath(); ctx.arc(tx, ty, taskCircleRadius, 0, Math.PI * 2); ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(tx, ty, taskCircleRadius * 0.8, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = config.taskPrimaryColor; ctx.beginPath(); ctx.arc(tx, ty, taskCircleRadius * 0.8, -Math.PI/2, (-Math.PI/2) + (Math.PI * 2 * (p / 100))); ctx.stroke();
@@ -756,21 +1397,29 @@ const App: React.FC = () => {
       else if (config.taskLabelPosition === 'top') { lx = tx - labelW / 2; ly = ty - taskCircleRadius - padding - labelH; }
       else if (config.taskLabelPosition === 'bottom') { lx = tx - labelW / 2; ly = ty + taskCircleRadius + padding; }
 
-      ctx.globalAlpha = config.taskLabelBgOpacity * config.taskOpacity;
+      ctx.globalAlpha = config.taskLabelBgOpacity * baseOpacity * taskFadeProgress;
       ctx.fillStyle = config.taskLabelBgColor; 
       drawRoundRect(ctx, lx, ly, labelW, labelH, 4); ctx.fill();
       if (config.taskLabelBorderShow) { ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; ctx.lineWidth = 1; ctx.stroke(); }
-      ctx.globalAlpha = config.taskOpacity;
+      ctx.globalAlpha = baseOpacity * taskFadeProgress;
       
       const taskLblFontSizePx = config.taskFontSize * 0.1 * VW;
       ctx.fillStyle = 'white'; ctx.font = `${config.taskFontWeight} ${taskLblFontSizePx}px ${config.fontFamily}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(t.name.toUpperCase(), lx + labelW / 2, ly + labelH / 2);
     });
+    ctx.restore(); // End Task Fade In
     ctx.globalAlpha = 1.0;
 
     // 3. LAYER 50: TIMELINE & NARRATION
     const tlHeight = height * config.timelineHeight;
+    
+    // TIMELINE FLY IN ANIMATION
+    const timelineFlyOffset = tlHeight * (1 - introProgress); // Fly in from top (offset by height)
+    
+    ctx.save();
+    ctx.translate(0, -timelineFlyOffset);
+
     const paddingX = width * 0.04;
     ctx.globalAlpha = config.overlayOpacity;
     ctx.fillStyle = config.timelineBgColor;
@@ -849,6 +1498,8 @@ const App: React.FC = () => {
       ctx.textBaseline = 'middle';
       ctx.fillText(m.toLocaleString('en-US', { month: 'short' }).toUpperCase(), x + (monthBoxWidth/2), y + boxH/2);
     });
+    
+    ctx.restore(); // End Timeline Fly In
 
     // --- UPDATED NARRATION BAR RENDERING ---
     // CONDITIONAL VISIBILITY
@@ -877,6 +1528,10 @@ const App: React.FC = () => {
     // Use prevProgressValue directly (it now comes interpolated from loop)
     const currentProgressDisplay = prevProgressValue;
     
+    // CIRCLE FLY IN ANIMATION
+    ctx.save();
+    ctx.translate(0, -circleFlyOffset); // Apply same fly-in as rect
+
     const circleBaseSize = 80 * config.circleScale, radius = (circleBaseSize / 2) * 0.8;
     const cX = width * config.circleX, cY = height * config.circleY;
     
@@ -889,7 +1544,8 @@ const App: React.FC = () => {
     
     const circlePx = 14 * config.circleScale * config.fontSizeBase;
     ctx.fillStyle = config.circleColor; ctx.font = `${config.fontWeight} ${circlePx}px ${config.fontFamily}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(currentProgressDisplay)}%`, cX, cY);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; 
+    ctx.fillText(`${Math.ceil(currentProgressDisplay)}%`, cX, cY);
 
     if (config.circleShowLabel) {
       const lblSize = config.circleLabelFontSize * 0.1 * VW * config.circleScale;
@@ -916,6 +1572,8 @@ const App: React.FC = () => {
         ctx.fillStyle = config.accentColor; ctx.fillText(config.circleLabelLine2, cX, cY + distFromCenter + (lblSize * 1.3)); 
       }
     }
+    ctx.restore(); // End Circle Fly In
+    
     ctx.globalAlpha = 1.0;
   };
 
@@ -1000,7 +1658,12 @@ const App: React.FC = () => {
         setProjectStartDate(new Date(data.projectStartDate)); setProjectEndDate(new Date(data.projectEndDate));
         setKeyframes(data.keyframes.map((k: any) => ({ ...k, startDate: new Date(k.startDate), endDate: new Date(k.endDate) })));
         setTasks(data.tasks.map((t: any) => ({ ...t, startDate: new Date(t.startDate), endDate: new Date(t.endDate), history: t.history || [] })));
-        if (data.overlayConfig) setOverlayConfig({ ...DEFAULT_CONFIG, ...data.overlayConfig });
+        if (data.overlayConfig) {
+          let loadedConfig = data.overlayConfig;
+          // Force monthNextBg to #f3d2d2 to ensure the update is visible
+          loadedConfig.monthNextBg = '#f3d2d2';
+          setOverlayConfig({ ...DEFAULT_CONFIG, ...loadedConfig });
+        }
       }
       setIsDataLoaded(true);
     });
@@ -1108,18 +1771,84 @@ const App: React.FC = () => {
     setEditState(null);
   };
 
-  const nextMonthDateJSX = useMemo(() => { const d = new Date(currentDate); d.setMonth(d.getMonth() + 1); return d; }, [currentDate]);
 
-  const toggleAccordion = (id: string) => {
-    setOpenDesignSection(openDesignSection === id ? null : id);
+
+  const addKeyframeAtPosition = (id: string, position: 'above' | 'below', fileData?: { name: string, content: string }) => {
+    const sortedKeyframes = [...keyframes].sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+    const index = sortedKeyframes.findIndex(k => k.id === id);
+    if (index === -1) return;
+
+    const referenceKeyframe = sortedKeyframes[index];
+    let newDate = new Date(referenceKeyframe.startDate);
+
+    // Adjust date slightly to ensure correct sorting
+    if (position === 'above') {
+        newDate.setMilliseconds(newDate.getMilliseconds() - 100);
+    } else {
+        newDate.setMilliseconds(newDate.getMilliseconds() + 100);
+    }
+    
+    let newSubtitle = `${referenceKeyframe.subtitle} (Copy)`;
+    let newImage = null;
+
+    if (fileData) {
+        // Remove extension from filename for the subtitle
+        const nameWithoutExt = fileData.name.replace(/\.[^/.]+$/, "");
+        newSubtitle = nameWithoutExt;
+        newImage = fileData.content;
+    }
+
+    // Create new keyframe
+    const newKeyframe: Keyframe = {
+        id: crypto.randomUUID(),
+        startDate: newDate,
+        endDate: new Date(referenceKeyframe.endDate),
+        subtitle: newSubtitle,
+        progress: referenceKeyframe.progress,
+        image: newImage || "", 
+        narration: '',
+        description: '',
+        usePreviousNarration: false,
+        isNarrationContinuous: false
+    };
+
+    const newKeyframes = [...keyframes, newKeyframe];
+    setKeyframes(newKeyframes);
+    syncState({ keyframes: newKeyframes });
+    
+    // Select the new keyframe
+    setSelectedKeyframeId(newKeyframe.id);
+    setCurrentDate(newKeyframe.startDate);
   };
 
   return (
     <div className="h-screen w-screen flex flex-col bg-slate-900 text-slate-100 overflow-hidden font-inter select-none">
       <header className="h-14 flex items-center justify-between px-6 bg-slate-800 border-b border-slate-700 z-[100] shadow-md">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-black text-white italic text-[12px]">C</div>
-          <h1 className="text-[12px] font-black italic tracking-tighter text-blue-400 uppercase">Construction Sequence Pro</h1>
+          <svg className="w-8 h-8" viewBox="0 0 1468 1468" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#3a81c4" d="m887.7 290.6c-51.4-4-102.9-5.9-154.4-5.9-51.5 0-103 1.9-154.4 5.9-51.4 3.9-102.6 9.7-153.6 17.5l307.9-308.1 308 308.1c-50.9-7.8-102.1-13.6-153.5-17.5z"/>
+            <path fill="#009e41" d="m358.7 611.3c123.2-27.4 249.1-41.2 375.3-41.2 126.2 0 252.1 13.8 375.3 41.2 123.2 27.3 243.1 68 357.5 121.4l1.2 1.1-734.8 733.6-733.1-733.6 1.1-1.1c114.4-53.4 234.2-94.1 357.5-121.4z"/>
+          </svg>
+          <div className="flex flex-col">
+            <h1 className="text-[12px] font-black italic tracking-tighter text-blue-400 uppercase leading-none">Construction Sequence Pro</h1>
+            <span className="text-[8px] font-bold text-[#009e41] italic uppercase tracking-wider leading-none mt-0.5 opacity-80">By OVC BIM Design Section</span>
+          </div>
+          
+          <div className="flex bg-slate-900 rounded-lg p-0.5 border border-slate-700 mx-4">
+            <button 
+                onClick={() => setViewMode('sequence')}
+                className={`px-3 py-1 text-[9px] font-black uppercase rounded transition-all ${viewMode === 'sequence' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
+            >
+                Sequence
+            </button>
+            <button 
+                onClick={() => setViewMode('matrix')}
+                className={`px-3 py-1 text-[9px] font-black uppercase rounded transition-all ${viewMode === 'matrix' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
+            >
+                Matrix
+            </button>
+          </div>
+
           <div className="h-4 w-px bg-slate-600 mx-2" />
           <div className="flex items-center gap-2">
              <button onClick={() => { setEditState({type:'project-start', id:'g', label:'DATES START (MM/YYYY)', value:formatDateLabel(projectStartDate)}); setModalInputValue(formatDateLabel(projectStartDate)); }} className="text-[9px] font-bold text-slate-400 bg-slate-700/50 px-2 py-1 rounded hover:bg-slate-700">BEG: {formatDateLabel(projectStartDate)}</button>
@@ -1130,6 +1859,11 @@ const App: React.FC = () => {
           <button onClick={() => setShowWorkspaceTimeline(!showWorkspaceTimeline)} className={`flex items-center gap-2 px-3 py-1.5 rounded text-[9px] font-black uppercase transition-all border ${showWorkspaceTimeline ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-700 border-slate-600 text-slate-400'}`}>
             {showWorkspaceTimeline ? 'TIMELINE: ON' : 'TIMELINE: OFF'}
           </button>
+          
+          <button onClick={handleResetData} className="ml-2 px-3 py-1.5 rounded text-[9px] font-black uppercase transition-all bg-red-950/30 text-red-500 border border-red-900/50 hover:bg-red-900 hover:text-white hover:border-red-700">
+            RESET
+          </button>
+
           <div className="h-6 w-px bg-slate-600 mx-1" />
           
           <div className="flex items-center gap-2 bg-slate-700/30 p-1 rounded border border-slate-600">
@@ -1185,9 +1919,25 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      {showWorkspaceTimeline && <Timeline startDate={projectStartDate} endDate={projectEndDate} currentDate={currentDate} onDateChange={(d) => { setCurrentDate(d); setSelectedKeyframeId(null); }} totalProgress={totalProgress} />}
+      {viewMode === 'sequence' && showWorkspaceTimeline && <Timeline startDate={projectStartDate} endDate={projectEndDate} currentDate={currentDate} onDateChange={(d) => { setCurrentDate(d); setSelectedKeyframeId(null); }} totalProgress={totalProgress} />}
 
       <div className="flex-1 flex overflow-hidden">
+        {viewMode === 'matrix' ? (
+          <MatrixView 
+            keyframes={keyframes}
+            tasks={tasks}
+            projectStartDate={projectStartDate}
+            projectEndDate={projectEndDate}
+            onEdit={setEditState}
+            onUpdateKeyframe={updateKeyframe}
+            overlayConfig={overlayConfig}
+            onImport={handleImportData}
+            onBulkUpdateKeyframes={bulkUpdateKeyframes}
+            onDuplicateKeyframe={duplicateKeyframe}
+            onAddKeyframe={addKeyframeAtPosition}
+          />
+        ) : (
+        <>
         <main className="flex-1 relative bg-black flex items-center justify-center overflow-hidden p-8">
           <div className="relative w-full max-w-[1280px] aspect-video bg-slate-950 shadow-2xl overflow-hidden border border-slate-800">
             {/* UNIFIED CANVAS PREVIEW: Same resolution as Export (1280x720) */}
@@ -1213,7 +1963,7 @@ const App: React.FC = () => {
              <button onClick={() => setActiveTab('design')} className={`flex-1 min-w-[64px] py-4 text-[9px] font-black ${activeTab === 'design' ? 'text-blue-400 border-b-2 border-blue-500 bg-slate-700' : 'text-slate-500'}`}>DESIGN</button>
           </div>
           <div className="flex-1 overflow-y-auto bg-white text-slate-900 scrollbar-hide">
-             {activeTab === 'images' && <KeyframeList keyframes={keyframes} onAdd={handleBulkUploadReal} onRemove={(id)=>setKeyframes(k=>k.filter(x=>x.id!==id))} onSelect={(k)=>{ setCurrentDate(k.startDate); setSelectedKeyframeId(k.id); }} onUpdate={(id, updates)=>setKeyframes(prev => prev.map(k => k.id === id ? { ...k, ...updates } : k))} onEdit={(t,i,l,v)=>{setEditState({type:t,id:i,label:l,value:v}); setModalInputValue(v);}} selectedId={visibleKeyframe?.id || null} />}
+             {activeTab === 'images' && <KeyframeList keyframes={keyframes} onAdd={handleBulkUploadReal} onRemove={(id)=>{const newList = keyframes.filter(x=>x.id!==id); setKeyframes(newList); syncState({keyframes: newList});}} onSelect={(k)=>{ setCurrentDate(k.startDate); setSelectedKeyframeId(k.id); }} onUpdate={updateKeyframe} onEdit={(t,i,l,v)=>{setEditState({type:t,id:i,label:l,value:v}); setModalInputValue(v);}} selectedId={visibleKeyframe?.id || null} onAddAtPosition={addKeyframeAtPosition} />}
              
              {activeTab === 'tasks' && (
                <div className="p-4 flex flex-col gap-4">
@@ -1227,7 +1977,11 @@ const App: React.FC = () => {
                          <div className="flex justify-between items-start">
                             <button onClick={() => {setEditState({type:'task-name', id:t.id, label:'EDIT TASK NAME', value:t.name}); setModalInputValue(t.name);}} className="text-[11px] font-black text-slate-800 uppercase text-left truncate flex-1 pr-2 hover:text-blue-600">{t.name}</button>
                             <div className="flex items-center gap-1">
-                              <button onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? {...x, visible: !x.visible} : x))} className={`p-1 rounded transition-colors ${t.visible ? 'text-blue-500' : 'text-slate-300'}`}>{t.visible ? '👁️' : '🕶️'}</button>
+                              <button onClick={() => {
+                                const updatedTasks = tasks.map(x => x.id === t.id ? {...x, visible: !x.visible} : x);
+                                setTasks(updatedTasks);
+                                syncState({ tasks: updatedTasks });
+                              }} className={`p-1 rounded transition-colors ${t.visible ? 'text-blue-500' : 'text-slate-300'}`}>{t.visible ? '👁️' : '🕶️'}</button>
                               <button onClick={() => handleRemoveTask(t.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1">❌</button>
                             </div>
                          </div>
@@ -1785,6 +2539,8 @@ const App: React.FC = () => {
              )}
           </div>
         </aside>
+        </>
+        )}
       </div>
 
       {/* Modal and Export UI Overlay */}
@@ -1855,6 +2611,50 @@ const App: React.FC = () => {
                  </div>
              )}
          </div>
+      )}
+
+      {/* Reset Confirmation Modal */}
+      {showResetConfirm && (
+        <div className="fixed inset-0 z-[400] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowResetConfirm(false)}>
+           <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden border border-red-100" onClick={e => e.stopPropagation()}>
+              <div className="bg-red-50 px-6 py-4 border-b border-red-100 flex items-center gap-3">
+                 <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-600">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                 </div>
+                 <h3 className="text-sm font-black uppercase tracking-widest text-red-900">Confirm Reset</h3>
+              </div>
+              <div className="p-6">
+                 <p className="text-slate-600 text-sm font-medium leading-relaxed mb-6">
+                    Are you sure you want to reset all project data? This action cannot be undone and will clear all keyframes, tasks, and settings for all users.
+                 </p>
+                 <div className="flex justify-end gap-3">
+                    <button 
+                        onClick={() => setShowResetConfirm(false)} 
+                        className="px-4 py-2 text-[10px] font-black uppercase text-slate-500 hover:bg-slate-100 rounded transition-colors"
+                    >
+                        Cancel
+                    </button>
+                    <button 
+                        onClick={confirmReset} 
+                        className="px-6 py-2 bg-red-600 text-white text-[10px] font-black uppercase rounded shadow-lg hover:bg-red-700 transform active:scale-95 transition-all flex items-center gap-2"
+                    >
+                        <span>Yes, Reset Everything</span>
+                    </button>
+                 </div>
+              </div>
+           </div>
+        </div>
+      )}
+
+      {/* Reset Loading Overlay */}
+      {isResetting && (
+        <div className="fixed inset-0 z-[500] bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center">
+            <div className="w-12 h-12 border-4 border-red-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <div className="text-lg font-black text-slate-800 uppercase tracking-widest animate-pulse">Resetting Project...</div>
+            <p className="text-xs font-bold text-slate-400 mt-2">Please wait while we clear all data</p>
+        </div>
       )}
 
     </div>

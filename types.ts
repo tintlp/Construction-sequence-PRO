@@ -1,4 +1,12 @@
 
+export interface EditState {
+  type: 'project-start' | 'project-end' | 'keyframe-subtitle' | 'keyframe-description' | 'keyframe-narration' | 'keyframe-start' | 'keyframe-end' | 'keyframe-progress' | 'task-name' | 'task-start' | 'task-end' | 'task-progress-month' | 'month-progress';
+  id: string;
+  label: string;
+  value: string;
+  dateContext?: Date;
+}
+
 export interface TaskProgress {
   date: string; // ISO String
   progress: number;
@@ -26,7 +34,9 @@ export interface Keyframe {
   description: string; // Detailed description (legacy)
   narration?: string; // New: Narration text for the bottom bar
   usePreviousNarration?: boolean; // New: Flag to inherit narration from previous stage
+  isNarrationContinuous?: boolean; // New: Flag to indicate if narration should continue without break
   audioData?: string; // New: Base64 audio string uploaded by user
+  audioName?: string; // New: Name of the uploaded audio file
 }
 
 export interface OverlayConfig {

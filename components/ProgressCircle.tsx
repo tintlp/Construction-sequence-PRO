@@ -49,7 +49,7 @@ const ProgressCircle: React.FC<ProgressCircleProps> = ({ progress, label, size =
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
           <span className={`${font} font-black tracking-tighter`} style={{ color }}>
-            {Math.round(progress)}%
+            {Math.ceil(progress)}%
           </span>
         </div>
       </div>
